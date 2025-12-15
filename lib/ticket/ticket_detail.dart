@@ -1,4 +1,3 @@
-// lib/pages/ticket_detail_page.dart
 import 'package:dnpadmin/ticket/pos_print.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
@@ -17,9 +16,7 @@ class _TicketDetailPageState extends State<TicketDetailPage> {
   bool isCheckedIn = false;
   bool isLoading = false;
   bool isPrinting = false;
-  // ignore: constant_identifier_names
   static const bool USE_MOCK = true;
-  // ignore: constant_identifier_names
   static const String API_BASE_URL = "https://your-api.com";
 
   Future<void> _performCheckIn() async {

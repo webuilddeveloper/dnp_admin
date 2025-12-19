@@ -1,22 +1,85 @@
-// lib/utils/mock_data.dart
-
 final Map<String, Map<String, dynamic>> mockDatabase = {
-  "A001": {
-    "id": "A001",
-    "fullname": "สมชาย ใจดี",
-    "date": "2025-12-15",
-    "detail": "บัตรเข้างาน Conference 2025",
+  // ===============================
+  // 1) จ่ายเงินแล้ว
+  // ===============================
+  "BK20251215001": {
+    "ticket_type": "E-TICKET",
+    "booking": {
+      "booking_id": "BK20251215001",
+      "booking_date": "2025-12-15",
+      "booking_name": "นายทดสอบ ระบบ",
+    },
+    "visitors": {
+      "thai": {"adult": 2, "child": 1, "senior": 1},
+      "foreigner": {"adult": 1, "child": 0, "senior": 0},
+      "total": 5,
+    },
+    "vehicles": [
+      {"type": "car", "quantity": 1},
+      {"type": "motorcycle", "quantity": 2},
+    ],
+    "payment": {
+      "status": "PAID",
+      "method": "CREDIT_CARD",
+      "amount": 1070,
+      "currency": "THB",
+      "paid_date": "2025-12-15T08:45:00",
+    },
+    "checkin": {"status": "NOT_CHECKED_IN", "checkin_time": null},
   },
-  "A002": {
-    "id": "A002",
-    "fullname": "สมหญิง รักสงบ",
-    "date": "2025-12-15",
-    "detail": "บัตร VIP Workshop",
+
+  // ===============================
+  // 2) ยังไม่จ่ายเงิน
+  // ===============================
+  "BK20251215002": {
+    "ticket_type": "E-TICKET",
+    "booking": {
+      "booking_id": "BK20251215002",
+      "booking_date": "2025-12-16",
+      "booking_name": "นางสาวทดสอบ ยังไม่จ่าย",
+    },
+    "visitors": {
+      "thai": {"adult": 1, "child": 0, "senior": 0},
+      "foreigner": {"adult": 2, "child": 1, "senior": 0},
+      "total": 4,
+    },
+    "vehicles": [
+      {"type": "car", "quantity": 1},
+    ],
+    "payment": {
+      "status": "UNPAID",
+      "method": null,
+      "amount": 0,
+      "currency": "THB",
+      "paid_date": null,
+    },
+    "checkin": {"status": "NOT_CHECKED_IN", "checkin_time": null},
   },
-  "A003": {
-    "id": "A003",
-    "fullname": "ทดสอบ ระบบ",
-    "date": "2025-12-16",
-    "detail": "บัตรทดสอบระบบ",
+  // ===============================
+  // 1) จ่ายเงินแล้ว
+  // ===============================
+  "BK20251215003": {
+    "ticket_type": "E-TICKET",
+    "booking": {
+      "booking_id": "BK20251215003",
+      "booking_date": "2025-12-16",
+      "booking_name": "ไทย ทดสอบ",
+    },
+    "visitors": {
+      "thai": {"adult": 1, "child": 0, "senior": 0},
+      "foreigner": {"adult": 0, "child": 0, "senior": 0},
+      "total": 1,
+    },
+    "vehicles": [
+      {"type": "motorcycle", "quantity": 1},
+    ],
+    "payment": {
+      "status": "PAID",
+      "method": "CREDIT_CARD",
+      "amount": 60,
+      "currency": "THB",
+      "paid_date": "2025-12-15T08:45:00",
+    },
+    "checkin": {"status": "NOT_CHECKED_IN", "checkin_time": null},
   },
 };

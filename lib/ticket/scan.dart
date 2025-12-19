@@ -1,8 +1,9 @@
 import 'dart:convert';
-import 'package:flutter/material.dart';
-import 'package:qr_code_scanner_plus/qr_code_scanner_plus.dart';
+import 'package:dnpadmin/payment/payment.dart';
 import 'package:dnpadmin/ticket/mock_data.dart';
 import 'package:dnpadmin/ticket/ticket_detail.dart';
+import 'package:flutter/material.dart';
+import 'package:qr_code_scanner_plus/qr_code_scanner_plus.dart';
 
 class ScanPage extends StatefulWidget {
   const ScanPage({super.key});
@@ -14,10 +15,8 @@ class ScanPage extends StatefulWidget {
 class _ScanPageState extends State<ScanPage> {
   final GlobalKey qrKey = GlobalKey(debugLabel: 'QR');
   QRViewController? controller;
-  bool isProcessing = false;
-  bool flashOn = false;
 
-  static const bool USE_MOCK = true;
+  bool isProcessing = false;
 
   @override
   void dispose() {
@@ -25,187 +24,184 @@ class _ScanPageState extends State<ScanPage> {
     super.dispose();
   }
 
+  // =========================
+  // QR CREATED
+  // =========================
   void _onQRViewCreated(QRViewController controller) {
     this.controller = controller;
-
-    controller.scannedDataStream.listen((scanData) async {
-      if (isProcessing) return;
-
-      final value = scanData.code;
-      if (value == null || value.isEmpty) return;
-
-      setState(() => isProcessing = true);
-      await controller.pauseCamera();
-
-      await handleQRScan(value);
-
-      await controller.resumeCamera();
-      if (mounted) {
-        setState(() => isProcessing = false);
-      }
-    });
+    controller.scannedDataStream.listen(_onScan);
   }
 
-  Future<void> handleQRScan(String qrValue) async {
+  // =========================
+  // SCAN HANDLER
+  // =========================
+  Future<void> _onScan(Barcode scanData) async {
+    if (isProcessing) return;
+
+    final value = scanData.code;
+    if (value == null || value.isEmpty) return;
+
+    setState(() => isProcessing = true);
+    await controller?.pauseCamera();
+
+    await _handleQR(value);
+
+    await controller?.resumeCamera();
+    if (mounted) setState(() => isProcessing = false);
+  }
+
+  // =========================
+  // QR LOGIC
+  // =========================
+  Future<void> _handleQR(String qrValue) async {
     try {
-      final Map<String, dynamic> qrData = jsonDecode(qrValue);
-      final String ticketId = qrData["id"];
-
-      final ticketData = mockDatabase[ticketId];
-
-      if (ticketData != null && mounted) {
-        await Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (_) => TicketDetailPage(ticketData: ticketData),
-          ),
-        );
-      } else {
-        _showError("❌ ไม่พบข้อมูลตั๋ว");
+      final bookingId = _extractBookingId(qrValue);
+      if (bookingId == null) {
+        _showError("❌ QR ไม่มี Booking ID");
+        return;
       }
-    } catch (e) {
+
+      final ticketData = mockDatabase[bookingId];
+      if (ticketData == null) {
+        _showError("❌ ไม่พบข้อมูลการจอง");
+        return;
+      }
+
+      _navigate(ticketData);
+    } catch (_) {
       _showError("❌ QR Code ไม่ถูกต้อง");
     }
   }
 
-  void _showError(String message) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Row(
-          children: [
-            const Icon(Icons.error_outline, color: Colors.white, size: 20),
-            const SizedBox(width: 8),
-            Expanded(child: Text(message)),
-          ],
-        ),
-        backgroundColor: Colors.red.shade700,
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-        margin: const EdgeInsets.all(16),
+  String? _extractBookingId(String qrValue) {
+    final data = jsonDecode(qrValue);
+    return data["booking"]?["booking_id"];
+  }
+
+  void _navigate(Map<String, dynamic> ticketData) {
+    final isPaid = ticketData["payment"]["status"] == "PAID";
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder:
+            (_) =>
+                isPaid
+                    ? TicketDetailPage(ticketData: ticketData)
+                    : PaymentPage(ticketData: ticketData),
       ),
     );
   }
 
-  void _toggleFlash() async {
-    if (controller != null) {
-      await controller!.toggleFlash();
-      setState(() => flashOn = !flashOn);
-    }
-  }
-
+  // =========================
+  // UI
+  // =========================
   @override
   Widget build(BuildContext context) {
     final size = MediaQuery.of(context).size;
-    final scanAreaSize = size.width * 0.7;
+    final scanSize = size.width * 0.7;
 
     return Scaffold(
       backgroundColor: Colors.black,
       body: Stack(
         children: [
-          // QR Scanner View
           QRView(
             key: qrKey,
             onQRViewCreated: _onQRViewCreated,
             overlay: QrScannerOverlayShape(
               borderColor: Colors.white,
               borderRadius: 12,
-              borderLength: 40,
+              borderLength: 36,
               borderWidth: 6,
-              cutOutSize: scanAreaSize,
+              cutOutSize: scanSize,
             ),
           ),
 
-          // Bottom Instructions
-          Align(
-            alignment: Alignment.bottomCenter,
-            child: Container(
-              width: double.infinity,
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.bottomCenter,
-                  end: Alignment.topCenter,
-                  colors: [
-                    Colors.black.withOpacity(0.8),
-                    Colors.black.withOpacity(0.6),
-                    Colors.transparent,
-                  ],
-                ),
-              ),
-              padding: EdgeInsets.only(
-                left: 24,
-                right: 24,
-                top: 80,
-                bottom: MediaQuery.of(context).padding.bottom + 24,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const SizedBox(height: 12),
-                  const Text(
-                    'วาง QR Code ให้อยู่ในกรอบ',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    'ระบบจะสแกนอัตโนมัติ',
-                    style: TextStyle(
-                      color: Colors.white.withOpacity(0.7),
-                      fontSize: 14,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
+          _instruction(),
 
-          // Processing Overlay
-          if (isProcessing)
-            Container(
-              color: Colors.black87,
-              child: Center(
-                child: Container(
-                  margin: const EdgeInsets.all(40),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 32,
-                    vertical: 24,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      SizedBox(
-                        width: 40,
-                        height: 40,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 3,
-                          valueColor: AlwaysStoppedAnimation<Color>(
-                            Theme.of(context).primaryColor,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      const Text(
-                        'กำลังตรวจสอบ...',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
+          if (isProcessing) _loadingOverlay(),
         ],
       ),
     );
+  }
+
+  Widget _instruction() {
+    return Align(
+      alignment: Alignment.bottomCenter,
+      child: Container(
+        width: double.infinity,
+        padding: EdgeInsets.only(
+          left: 24,
+          right: 24,
+          top: 80,
+          bottom: MediaQuery.of(context).padding.bottom + 24,
+        ),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.bottomCenter,
+            end: Alignment.topCenter,
+            colors: [
+              Colors.black.withOpacity(0.85),
+              Colors.black.withOpacity(0.6),
+              Colors.transparent,
+            ],
+          ),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: const [
+            Text(
+              "วาง QR Code ให้อยู่ในกรอบ",
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            SizedBox(height: 6),
+            Text(
+              "ระบบจะสแกนอัตโนมัติ",
+              style: TextStyle(color: Colors.white70, fontSize: 14),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _loadingOverlay() {
+    return Container(
+      color: Colors.black87,
+      child: Center(
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const SizedBox(
+                width: 40,
+                height: 40,
+                child: CircularProgressIndicator(strokeWidth: 3),
+              ),
+              const SizedBox(height: 16),
+              const Text("กำลังตรวจสอบ...", style: TextStyle(fontSize: 15)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  // =========================
+  // FEEDBACK
+  // =========================
+  void _showError(String msg) {
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(msg), backgroundColor: Colors.red));
   }
 }

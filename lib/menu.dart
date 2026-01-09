@@ -1,11 +1,7 @@
 // ignore_for_file: deprecated_member_use
-
-import 'package:dnpadmin/history.dart';
 import 'package:dnpadmin/home.dart';
-import 'package:dnpadmin/notification.dart';
 import 'package:dnpadmin/profile.dart';
 import 'package:dnpadmin/ticket/scan.dart';
-
 import 'package:flutter/material.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 
@@ -27,9 +23,9 @@ class _MenuState extends State<Menu> with SingleTickerProviderStateMixin {
     super.initState();
     _pages = [
       const HomePage(),
-      const HistoryPage(),
+      // const HistoryPage(),
       const ScanPage(),
-      const NotificationList(),
+      // const NotificationList(),
       const ProfilePage(),
     ];
 
@@ -95,10 +91,10 @@ class _MenuState extends State<Menu> with SingleTickerProviderStateMixin {
           mainAxisAlignment: MainAxisAlignment.spaceAround,
           children: [
             _buildNavItem(0, 'assets/icons/home.png'),
-            _buildNavItem(1, 'assets/icons/history.png'),
-            _buildNavItem(2, 'assets/icons/scan.png'),
-            _buildNavItem(3, 'assets/icons/bell.png', showBadge: false),
-            _buildNavItem(4, 'assets/icons/profile.png'),
+            // _buildNavItem(1, 'assets/icons/history.png'),
+            _buildNavItem(1, 'assets/icons/scan.png'),
+            // _buildNavItem(3, 'assets/icons/bell.png', showBadge: false),
+            _buildNavItem(2, 'assets/icons/profile.png'),
           ],
         ),
       ),

@@ -1,0 +1,1 @@
+enum ReceiptLang { th, en }

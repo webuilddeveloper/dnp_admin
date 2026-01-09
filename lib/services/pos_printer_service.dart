@@ -1,4 +1,5 @@
 // lib/services/pos_printer_service.dart
+import 'package:dnpadmin/services/receipt_lang.dart';
 import 'package:flutter/services.dart';
 
 class PosPrinterService {
@@ -16,101 +17,196 @@ class PosPrinterService {
     }
   }
 
+  static String t({
+    required ReceiptLang lang,
+    required String th,
+    required String en,
+  }) {
+    return lang == ReceiptLang.th ? th : en;
+  }
+
   /// สร้างใบเสร็จจากข้อมูลตั๋ว (รูปแบบบิลจริง)
-  static String generateReceipt(Map<String, dynamic> data) {
+  static String generateReceipt(
+    Map<String, dynamic> data, {
+    required ReceiptLang lang,
+  }) {
     final booking = data['booking'] ?? {};
     final visitors = data['visitors'] ?? {};
     final payment = data['payment'] ?? {};
-    final checkin = data['checkin'] ?? {};
+    final vehicles = data['vehicles'] ?? {};
+    final pricing = data['pricing'] ?? {};
 
-    final time = DateTime.now();
+    const width = 48;
     final b = StringBuffer();
+    final now = DateTime.now();
 
-    // ===== HEADER =====
-    b.writeln('================================');
-    b.writeln('');
-    b.writeln('       ใบเสร็จเข้าอุทยาน');
-    b.writeln('');
-    b.writeln('================================');
-    b.writeln('');
-
-    // ===== ข้อมูลการจอง =====
-    b.writeln('Booking ID  : ${booking['booking_id'] ?? '-'}');
-    b.writeln('ชื่อผู้จอง  : ${booking['booking_name'] ?? '-'}');
-    b.writeln('วันที่      : ${booking['booking_date'] ?? '-'}');
-    b.writeln('');
-    b.writeln('================================');
-    b.writeln('');
-
-    // ===== ผู้เข้าชม =====
-    b.writeln('ผู้เข้าชม');
-    b.writeln('--------------------------------');
-
-    final thai = visitors['thai'] ?? {};
-    if ((thai['adult'] ?? 0) > 0) {
-      b.writeln('คนไทย ผู้ใหญ่       ${thai['adult']}');
-    }
-    if ((thai['child'] ?? 0) > 0) {
-      b.writeln('คนไทย เด็ก          ${thai['child']}');
-    }
-    if ((thai['senior'] ?? 0) > 0) {
-      b.writeln('คนไทย ผู้สูงอายุ    ${thai['senior']}');
+    // =========================
+    // Helpers
+    // =========================
+    String center(String text) {
+      if (text.length >= width) return text;
+      final pad = (width - text.length) ~/ 2;
+      return ' ' * pad + text + ' ' * (width - text.length - pad);
     }
 
-    final foreign = visitors['foreigner'] ?? {};
-    if ((foreign['adult'] ?? 0) > 0) {
-      b.writeln('ต่างชาติ ผู้ใหญ่    ${foreign['adult']}');
-    }
-    if ((foreign['child'] ?? 0) > 0) {
-      b.writeln('ต่างชาติ เด็ก       ${foreign['child']}');
+    String row(String label, String value) {
+      final dots = width - label.length - value.length - 2;
+      return ' $label${dots > 0 ? '.' * dots : ''} $value';
     }
 
-    b.writeln('--------------------------------');
-    b.writeln('รวมทั้งหมด          ${visitors['total'] ?? 0} คน');
-    b.writeln('');
-    b.writeln('================================');
-    b.writeln('');
-
-    // ===== การชำระเงิน =====
-    b.writeln('การชำระเงิน');
-    b.writeln('--------------------------------');
-    b.writeln('สถานะ       : ${payment['status'] ?? '-'}');
-    b.writeln(
-      'ยอดเงิน     : ${payment['amount'] ?? 0} ${payment['currency'] ?? 'THB'}',
-    );
-    b.writeln('');
-    b.writeln('================================');
-    b.writeln('');
-
-    // ===== สถานะเช็คอิน =====
-    final isCheckedIn = checkin['status'] == 'CHECKED_IN';
-    b.writeln('สถานะ       : ${isCheckedIn ? 'เช็คอินแล้ว' : 'รอเช็คอิน'}');
-
-    if (isCheckedIn && checkin['checkin_time'] != null) {
+    String formatDate(dynamic value) {
+      if (value == null) return '-';
       try {
-        final checkinTime = DateTime.parse(checkin['checkin_time']);
-        b.writeln(
-          'เวลาเช็คอิน : ${checkinTime.day}/${checkinTime.month}/${checkinTime.year} ${checkinTime.hour}:${checkinTime.minute.toString().padLeft(2, '0')}',
-        );
-      } catch (e) {
-        b.writeln('เวลาเช็คอิน : ${checkin['checkin_time']}');
+        final d = value is DateTime ? value : DateTime.parse(value);
+        final buddhistYear = d.year + 543;
+        return '${d.day}/${d.month}/$buddhistYear';
+      } catch (_) {
+        return value.toString();
       }
     }
 
-    b.writeln('');
-    b.writeln('================================');
-    b.writeln('');
-
-    // ===== FOOTER =====
+    // =========================
+    // HEADER
+    // =========================
+    b.writeln('┌${'─' * (width - 2)}┐');
     b.writeln(
-      'พิมพ์เมื่อ : ${time.day}/${time.month}/${time.year} ${time.hour}:${time.minute.toString().padLeft(2, '0')}',
+      '│${center('🌲 ${t(lang: lang, th: 'อุทยานแห่งชาติ', en: 'NATIONAL PARK')} 🌲')}│',
     );
-    b.writeln('');
-    b.writeln('================================');
-    b.writeln('');
-    b.writeln('   ขอบคุณที่มาเที่ยวอุทยาน');
-    b.writeln('');
-    b.writeln('================================');
+    b.writeln(
+      '│${center(t(lang: lang, th: 'รายละเอียดการเข้าใช้งาน', en: 'VISIT DETAILS'))}│',
+    );
+    b.writeln('├${'─' * (width - 2)}┤');
+
+    // =========================
+    // BOOKING INFO (เหมือน _section("ข้อมูลการจอง"))
+    // =========================
+    b.writeln(
+      '│${center(t(lang: lang, th: 'ข้อมูลการจอง', en: 'BOOKING INFO'))}│',
+    );
+    b.writeln('│${row('Booking ID', booking['booking_id'] ?? '-')}│');
+    b.writeln(
+      '│${row(t(lang: lang, th: 'ชื่อผู้จอง', en: 'Name'), booking['booking_name'] ?? '-')}│',
+    );
+    b.writeln(
+      '│${row(t(lang: lang, th: 'วันที่เข้าชม', en: 'Visit Date'), formatDate(booking['booking_date']))}│',
+    );
+    b.writeln('├${'─' * (width - 2)}┤');
+
+    // =========================
+    // VISITORS (จัดกลุ่ม ไทย / ต่างชาติ)
+    // =========================
+    b.writeln(
+      '│${center(t(lang: lang, th: 'ผู้เข้าใช้บริการ', en: 'VISITORS'))}│',
+    );
+
+    final thai = visitors['thai'] ?? {};
+    final foreign = visitors['foreigner'] ?? {};
+
+    // ---- ไทย ----
+    final hasThai =
+        (thai['adult'] ?? 0) > 0 ||
+        (thai['child'] ?? 0) > 0 ||
+        (thai['senior'] ?? 0) > 0;
+
+    if (hasThai) {
+      b.writeln('│${row(t(lang: lang, th: 'ไทย', en: 'Thai'), '')}│');
+
+      if ((thai['adult'] ?? 0) > 0) {
+        b.writeln(
+          '│${row(' - ${t(lang: lang, th: 'ผู้ใหญ่', en: 'Adult')}', thai['adult'].toString())}│',
+        );
+      }
+      if ((thai['child'] ?? 0) > 0) {
+        b.writeln(
+          '│${row(' - ${t(lang: lang, th: 'เด็ก', en: 'Child')}', thai['child'].toString())}│',
+        );
+      }
+      if ((thai['senior'] ?? 0) > 0) {
+        b.writeln(
+          '│${row(' - ${t(lang: lang, th: 'ผู้สูงอายุ', en: 'Senior')}', thai['senior'].toString())}│',
+        );
+      }
+    }
+
+    // ---- ต่างชาติ ----
+    final hasForeign =
+        (foreign['adult'] ?? 0) > 0 || (foreign['child'] ?? 0) > 0;
+
+    if (hasForeign) {
+      b.writeln('│${row(t(lang: lang, th: 'ต่างชาติ', en: 'Foreigner'), '')}│');
+
+      if ((foreign['adult'] ?? 0) > 0) {
+        b.writeln(
+          '│${row(' - ${t(lang: lang, th: 'ผู้ใหญ่', en: 'Adult')}', foreign['adult'].toString())}│',
+        );
+      }
+      if ((foreign['child'] ?? 0) > 0) {
+        b.writeln(
+          '│${row(' - ${t(lang: lang, th: 'เด็ก', en: 'Child')}', foreign['child'].toString())}│',
+        );
+      }
+    }
+
+    b.writeln('├${'─' * (width - 2)}┤');
+
+    // =========================
+    // VEHICLES (เหมือน _buildVehicleSection)
+    // =========================
+    b.writeln('│${center(t(lang: lang, th: 'ยานพาหนะ', en: 'VEHICLES'))}│');
+
+    if ((vehicles['motorcycle'] ?? 0) > 0) {
+      b.writeln(
+        '│${row(t(lang: lang, th: 'รถจักรยานยนต์', en: 'Motorcycle'), vehicles['motorcycle'].toString())}│',
+      );
+    }
+    if ((vehicles['car'] ?? 0) > 0) {
+      b.writeln(
+        '│${row(t(lang: lang, th: 'รถยนต์', en: 'Car'), vehicles['car'].toString())}│',
+      );
+    }
+    if ((vehicles['van'] ?? 0) > 0) {
+      b.writeln(
+        '│${row(t(lang: lang, th: 'รถตู้', en: 'Van'), vehicles['van'].toString())}│',
+      );
+    }
+    if ((vehicles['bus'] ?? 0) > 0) {
+      b.writeln(
+        '│${row(t(lang: lang, th: 'รถบัส', en: 'Bus'), vehicles['bus'].toString())}│',
+      );
+    }
+
+    b.writeln('├${'─' * (width - 2)}┤');
+
+    // =========================
+    // PAYMENT (เหมือน _buildPaymentStatus)
+    // =========================
+    final currency = payment['currency'] ?? 'THB';
+    final amount = payment['amount'] ?? 0;
+
+    b.writeln('│${center(t(lang: lang, th: 'การชำระเงิน', en: 'PAYMENT'))}│');
+    b.writeln(
+      '│${row(t(lang: lang, th: 'สถานะ', en: 'Status'), payment['status'] ?? '-')}│',
+    );
+    b.writeln(
+      '│${row(t(lang: lang, th: 'ยอดเงิน', en: 'Amount'), '$amount $currency')}│',
+    );
+
+    b.writeln('├${'─' * (width - 2)}┤');
+
+    // =========================
+    // FOOTER
+    // =========================
+    final printTime =
+        '${now.day}/${now.month}/${now.year + 543} '
+        '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
+
+    b.writeln(
+      '│${center(t(lang: lang, th: 'พิมพ์เมื่อ $printTime', en: 'Printed $printTime'))}│',
+    );
+    b.writeln(
+      '│${center(t(lang: lang, th: '🙏 ขอบคุณที่มาเยือน 🙏', en: '🙏 Thank You for Visiting 🙏'))}│',
+    );
+    b.writeln('└${'─' * (width - 2)}┘');
 
     return b.toString();
   }
